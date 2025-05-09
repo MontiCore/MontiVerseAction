@@ -3574,6 +3574,7 @@ async function cleanup() {
             'PRIVATE-TOKEN': token,
         }
     });
+    console.log(response);
 }
 cleanup();
 module.exports = __webpack_exports__;

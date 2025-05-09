@@ -12,5 +12,6 @@ async function cleanup() {
             'PRIVATE-TOKEN': token,
         }
     });
+    console.log(response);
 }
 cleanup();
