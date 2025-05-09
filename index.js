@@ -185,7 +185,7 @@ The MontiVerse is a collection of (internal and public) language projects.</deta
                 let pretty;
                 if (failed) {
                     pretty = `:x: Changes break the MontiVerse \n ${withTable(errorTable)}\n${withDetails('details')}`
-                } else if (errorTable) {
+                } else if (errorTable.length > 0) {
                     pretty = `:warning: Changes might break the MontiVerse \n ${withTable(errorTable)}\n${withDetails('details')}`
                 } else {
                     pretty = `:heavy_check_mark: Changes pass the MontiVerse \n ${withTable(errorTable)}\n${withDetails('details')}`
