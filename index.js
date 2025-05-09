@@ -1,5 +1,7 @@
 const core = require('@actions/core');
+const github = require('@actions/github');
 const YAML = require('yaml');
+const process = require("node:process");
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -25,6 +27,22 @@ const checkOkay = (response) => {
     return true;
 }
 
+const updateCommitStatus = async (octokit, owner, repo, sha, state, target_url) => {
+    try {
+        await octokit.rest.repos.createCommitStatus({
+            owner: owner,
+            repo: repo,
+            sha: sha,
+            state: state,
+            target_url: target_url,
+            context: 'montiverse'
+        });
+    } catch (e) {
+        console.warn("Unable to write commit status ", e);
+    }
+};
+
+
 /**
  * GitLab pipeline status values (see https://docs.gitlab.com/ee/api/pipelines.html#list-project-pipelines):
  * - created: The pipeline has been created but has not yet been processed.
@@ -39,7 +57,12 @@ const checkOkay = (response) => {
  * - skipped: The pipeline was skipped due to a configuration option or a pipeline rule.
  * - manual: The pipeline is waiting for a user to trigger it manually.
  */
-const pollPipeline = async (host, projectId, token, githubToken, pipelineId, webUrl) => {
+const pollPipeline = async (host, projectId, token, githubToken, pipelineId, webUrl, owner, repo, sha) => {
+    const octokit = github.getOctokit(process.env.GITHUB_TOKEN || 'none');
+
+    if (/^[a-fA-F0-9]{40}$/.test(sha))
+        await updateCommitStatus(octokit, owner, repo, sha, 'pending', webUrl);
+
     console.log(`Polling pipeline ${pipelineId} on ${host}!`);
 
     const url = `https://${host}/api/v4/projects/${projectId}/pipelines/${pipelineId}`;
@@ -191,8 +214,14 @@ The MontiVerse is a collection of (internal and public) language projects.</deta
                     pretty = `:heavy_check_mark: Changes pass the MontiVerse \n ${withTable(errorTable)}\n${withDetails('details')}`
                 }
                 core.setOutput('pretty_output', pretty);
-                if (errorMessage || failed)
+                if (errorMessage || failed) {
                     core.setFailed('MontiVerse did not succeed: ' + errorMessage);
+                    if (/^[a-fA-F0-9]{40}$/.test(sha))
+                        await updateCommitStatus(octokit, owner, repo, sha, 'failure', webUrl);
+                } else {
+                    if (/^[a-fA-F0-9]{40}$/.test(sha))
+                        await updateCommitStatus(octokit, owner, repo, sha, 'success', webUrl);
+                }
                 await core.summary.addRaw(pretty).addEOL().write();
 
                 break;
@@ -203,6 +232,8 @@ The MontiVerse is a collection of (internal and public) language projects.</deta
             retryCount--;
             if (retryCount <= 0) {
                 core.setFailed(error.message);
+                if (/^[a-fA-F0-9]{40}$/.test(sha))
+                    await updateCommitStatus(octokit, owner, repo, sha, 'failure', webUrl);
                 break;
             }
         }
@@ -251,10 +282,16 @@ async function run() {
         core.setOutput("id", data.id);
         core.setOutput("status", data.status);
         core.setOutput("web_url", data.web_url);
+        core.saveState("cancelURL", `https://${host}/api/v4/projects/${projectId}/pipelines/${data.id}/cancel`);
         console.log(`Pipeline id ${data.id} triggered! See ${data.web_url} for details.`);
 
+
+        const [owner, repo] = core.getInput("repository").split("/", 2);
+
         // poll pipeline status
-        await pollPipeline(host, projectId, accessToken, githubAccessToken, data.id, data.web_url);
+        await pollPipeline(host, projectId, accessToken, githubAccessToken, data.id, data.web_url,
+            owner, repo, core.getInput("sha")
+        );
     } catch (error) {
         core.setFailed(error.message);
     }

@@ -33,6 +33,14 @@ inputs:
     description: 'A map of key-valued strings containing the pipeline variables. For example: { VAR1: "value1", VAR2: "value2" }.'
     required: false
     default: '{}'
+  repository:
+    description: 'Owner/Repo (for commit check)'
+    required: false
+    default: '/'
+  sha:
+    description: 'sha (for commit check)'
+    required: false
+    default: ''
 outputs:
   status:
     description: 'The status of the pipeline.'
@@ -43,3 +51,4 @@ outputs:
 runs:
   using: 'node20'
   main: 'dist/index.js'
+  post: 'distcleanup/index.js '
