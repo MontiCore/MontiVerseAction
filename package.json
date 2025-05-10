@@ -5,6 +5,7 @@
   "license": "MIT",
   "dependencies": {
     "@actions/core": "^1.10.0",
+    "@actions/github": "^6.0.1",
     "yaml": "2.7.0"
   },
   "devDependencies": {
@@ -13,7 +14,7 @@
     "globals": "^15.3.0"
   },
   "scripts": {
-    "build": "ncc build index.js --license licenses.txt",
+    "build": "ncc build index.js --license licenses.txt && ncc build cleanup.js -o distcleanup",
     "lint": "eslint ."
   }
 }
