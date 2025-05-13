@@ -40537,6 +40537,7 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                     if (job.name in storedJobs) continue; // already
                     const jobDef = gitlabYml[job.name];
                     if (job.name === 'info') continue;
+                    print(jobDef)
                     const jobInfo = {
                         status: job.status,
                         web_url: job.web_url,
