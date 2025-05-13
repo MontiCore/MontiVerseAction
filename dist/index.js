@@ -40530,6 +40530,8 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                 // With the inputs, the yml consists of multiple files (---)
                 // We take the second document
                 const gitlabYml = YAML.parseAllDocuments(await ymlResponse.text())[1];
+                console.log(gitlabYml);
+                console.log(YAML.stringify(gitlabYml));
 
                 const storedJobs = {};
 
@@ -40537,7 +40539,6 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                     if (job.name in storedJobs) continue; // already
                     const jobDef = gitlabYml[job.name];
                     if (job.name === 'info') continue;
-                    console.log(jobDef)
                     const jobInfo = {
                         status: job.status,
                         web_url: job.web_url,
