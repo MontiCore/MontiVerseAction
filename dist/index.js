@@ -40527,7 +40527,9 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                 if (!checkOkay(ymlResponse)) {
                     break;
                 }
-                const gitlabYml = YAML.parse(await ymlResponse.text());
+                // With the inputs, the yml consists of multiple files (---)
+                // We take the last document
+                const gitlabYml = YAML.parseAllDocuments(await ymlResponse.text()).at(-1);
 
                 const storedJobs = {};
 
