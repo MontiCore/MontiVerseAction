@@ -40457,7 +40457,7 @@ const updateCommitStatus = async (octokit, owner, repo, sha, state, target_url) 
             context: 'montiverse'
         });
     } catch (e) {
-        console.warn("Unable to write commit status ", e);
+        console.warn("Unable to write commit status ", e.reason);
     }
 };
 
@@ -40590,6 +40590,7 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                     }
                 }
 
+                console.log(storedJobs);
 
                 let errorMessage = "";
                 let errorTable = []
@@ -40636,7 +40637,7 @@ The MontiVerse is a collection of (internal and public) language projects.</deta
                 }
                 core.setOutput('pretty_output', pretty);
                 if (errorMessage || failed) {
-                    core.setFailed('MontiVerse did not succeed: ' + errorMessage);
+                    core.setFailed('MontiVerse did not succeed: ' + errorMessage + ' (end error)');
                     if (/^[a-fA-F0-9]{40}$/.test(sha))
                         await updateCommitStatus(octokit, owner, repo, sha, 'failure', webUrl);
                 } else {
