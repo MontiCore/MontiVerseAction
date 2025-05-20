@@ -148,14 +148,15 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                         if (!actionsResponseData.workflow_runs) {
                             console.warn(`Failed to inspect previous CI of ${job.name}`)
                             console.log(actionsResponseData)
-                            return status;
+                            continue;
                         }
                         jobInfo.prev = actionsResponseData.workflow_runs[0].conclusion === 'failure' ? "fail" : "success"
                     } else {
                         const projectNameSpace = encodeURIComponent(jobInfo.git)
                         const projPipelinesResp = await fetchGitLab(`https://${host}/api/v4/projects/${projectNameSpace}/pipelines?ref=${projectDefaultBranch}`, token);
                         if (!checkOkay(projPipelinesResp)) {
-                            break;
+                            console.error(`Failed to check status of project ${projectNameSpace} on branch ${projectDefaultBranch}`);
+                            continue;
                         } else {
                             jobInfo.prev = "GitLab: No Job found";
                             for (let pipeline of await projPipelinesResp.json()) {
