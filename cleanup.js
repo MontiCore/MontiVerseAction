@@ -6,7 +6,7 @@ const token = core.getInput('access_token');
 
 async function cleanup() {
     try {
-        const response = await fetch(url, {
+        await fetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
