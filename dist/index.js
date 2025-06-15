@@ -40665,6 +40665,82 @@ The MontiVerse is a collection of (internal and public) language projects.</deta
     return status;
 }
 
+async function skipJobs(variables, host, projectId, token) {
+    // skip previous projects, if variable not set
+    // variables = {ABC_BRANCH: "fix/pr", ABC_PROJECT: "MontiCore/monticore"}
+
+    // fetch the gitlab-ci file (containing job information)
+    const ymlResponse = await fetch(`https://${host}/api/v4/projects/${projectId}/repository/files/.gitlab-ci.yml/raw?ref=main`, {
+        method: 'GET',
+        headers: {
+            'PRIVATE-TOKEN': token,
+        },
+    });
+    if (!checkOkay(ymlResponse)) {
+        console.warn("Failed to fetch gitlab-ci.yml to skip jobs!");
+        return variables;
+    }
+    // With the inputs, the yml consists of multiple files (---)
+    // We take the second document
+    const gitlabYml = YAML.parseAllDocuments(await ymlResponse.text())[1].toJS();
+
+    const jobIdToBranchVariable = {"monticore_basic": "MONTICORE_BRANCH"};
+    const jobsToRun = []; // Marked jobs that should be run (as the project is a downstrema project)
+    const jobGraph = {}; // Project -> [Downstream projects]
+    const getDownstream = (key) => key in jobGraph ? jobGraph[key] : jobGraph[key] = [];
+    const handleNeeds = (jobDef, jobName) => { // construct the job graph
+         if ("needs" in jobDef) {
+            for (let o of jobDef.needs) {
+                if (typeof o === "string")
+                    getDownstream(o).push(jobName);
+                else if ("job" in o)
+                    getDownstream(o.job).push(jobName);
+
+            }
+        }
+        if ("extends" in jobDef) {
+            handleNeeds(gitlabYml[jobDef.extends], jobName);
+        }
+    }
+    // Initialize data structure
+    for (let jobName in gitlabYml) {
+        const jobDef = gitlabYml[jobName];
+        if (typeof jobDef !== 'object') continue;
+        handleNeeds(jobDef, jobName);
+        if (!("variables" in jobDef  && "JOB_BRANCH" in jobDef.variables)) continue;
+        // extract the BRANCH_NAME variable used
+        const varName = jobDef.variables["JOB_BRANCH"].substring(1);
+        jobIdToBranchVariable[jobName] = varName;
+        if (varName in variables)
+            jobsToRun.push(jobName);
+    }
+    if ("MONTICORE_BRANCH" in variables) { // the monticore/monticore_basic jobs require extra attentation
+        jobsToRun.push("monticore_basic");
+    }
+    // Next: Follow downstream & mark all downstream projects by adding their name to jobsToRun
+    const stack = [...jobsToRun];
+    while (stack.length > 0) {
+        const jobName = stack.pop();
+        if (!(jobName in jobGraph)) continue; // Leaf node
+        for (let downstreamName of jobGraph[jobName]) {
+            if (!(jobsToRun.indexOf(downstreamName) !== -1)) {
+                jobsToRun.push(downstreamName);
+                stack.push(downstreamName);
+            }
+        }
+    }
+    // For each job not added to jobsToRun -> set the branch to "__skip"
+    const improvedVariables = {...variables};
+    for (let jobName in jobIdToBranchVariable) {
+        if (jobsToRun.indexOf(jobName) === -1) {
+            console.log("skipping job ", jobName);
+            improvedVariables[jobIdToBranchVariable[jobName]] = '__skip';
+        }
+    }
+
+    return improvedVariables;
+}
+
 async function run() {
     const host = encodeURIComponent(core.getInput('host'));
     const projectId = encodeURIComponent(core.getInput('id'));
@@ -40672,8 +40748,11 @@ async function run() {
     const accessToken = core.getInput('access_token');
     const githubAccessToken = core.getInput('github_access_token');
     const ref = core.getInput('ref');
-    const variables = JSON.parse(core.getInput('variables'));
+    const originalVariables = JSON.parse(core.getInput('variables'));
+    const variables = await skipJobs(originalVariables, host, projectId, accessToken);
 
+
+    // Trigger pipeline
     console.log(`Triggering pipeline ${projectId} with ref ${ref} on ${host}!`);
 
     try {
@@ -40719,6 +40798,7 @@ async function run() {
         core.setFailed(error.message);
     }
 }
+
 
 run()
 
