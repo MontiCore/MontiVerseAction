@@ -323,7 +323,7 @@ async function skipJobs(variables, host, projectId, token) {
         }
     }
 
-    return improvedVariables, skippedJobNames;
+    return [improvedVariables, skippedJobNames];
 }
 
 async function run() {
