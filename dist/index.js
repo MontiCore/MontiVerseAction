@@ -40476,7 +40476,7 @@ const updateCommitStatus = async (octokit, owner, repo, sha, state, target_url) 
  * - skipped: The pipeline was skipped due to a configuration option or a pipeline rule.
  * - manual: The pipeline is waiting for a user to trigger it manually.
  */
-const pollPipeline = async (host, projectId, token, githubToken, pipelineId, webUrl, owner, repo, sha) => {
+const pollPipeline = async (host, projectId, token, githubToken, pipelineId, webUrl, owner, repo, sha, skippedJobNames) => {
     const octokit = github.getOctokit(index_process.env.GITHUB_TOKEN || 'none');
 
     if (/^[a-fA-F0-9]{40}$/.test(sha))
@@ -40619,6 +40619,8 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                             errorTable.push(`| ${jobKey} | [:x:](${job.web_url})| `)
                             failed = true;
                         }
+                    } else if (skippedJobNames.contains(jobKey)) {
+                        infoTable.push(`| ${jobKey} | [:fast_fowrard:](${job.web_url})| `)
                     } else {
                         infoTable.push(`| ${jobKey} | [:white_check_mark:](${job.web_url})| `)
                     }
@@ -40730,15 +40732,17 @@ async function skipJobs(variables, host, projectId, token) {
         }
     }
     // For each job not added to jobsToRun -> set the branch to "__skip"
+    const skippedJobNames = [];
     const improvedVariables = {...variables};
     for (let jobName in jobIdToBranchVariable) {
         if (jobsToRun.indexOf(jobName) === -1) {
             console.log("skipping job ", jobName);
             improvedVariables[jobIdToBranchVariable[jobName]] = '__skip';
+            skippedJobNames.push(jobName);
         }
     }
 
-    return improvedVariables;
+    return improvedVariables, skippedJobNames;
 }
 
 async function run() {
@@ -40749,7 +40753,7 @@ async function run() {
     const githubAccessToken = core.getInput('github_access_token');
     const ref = core.getInput('ref');
     const originalVariables = JSON.parse(core.getInput('variables'));
-    const variables = await skipJobs(originalVariables, host, projectId, accessToken);
+    const [variables, skippedJobNames] = await skipJobs(originalVariables, host, projectId, accessToken);
 
 
     // Trigger pipeline
@@ -40792,7 +40796,7 @@ async function run() {
 
         // poll pipeline status
         await pollPipeline(host, projectId, accessToken, githubAccessToken, data.id, data.web_url,
-            owner, repo, core.getInput("sha")
+            owner, repo, core.getInput("sha"), skippedJobNames
         );
     } catch (error) {
         core.setFailed(error.message);
