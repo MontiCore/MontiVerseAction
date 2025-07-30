@@ -40620,7 +40620,7 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                             failed = true;
                         }
                     } else if (skippedJobNames.includes(jobKey)) {
-                        infoTable.push(`| ${jobKey} | [:fast_fowrard:](${job.web_url})| `)
+                        infoTable.push(`| ${jobKey} | [:fast_forward:](${job.web_url})| `)
                     } else {
                         infoTable.push(`| ${jobKey} | [:white_check_mark:](${job.web_url})| `)
                     }
