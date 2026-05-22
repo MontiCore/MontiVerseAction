@@ -135,22 +135,40 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                     // Only inspect the previous status IF the change breaks it
                     if (job.status === 'success') continue;
 
-                    const projectDefaultBranch = "dev";
+                    var projectDefaultBranch = "dev";
                     if (jobInfo.github) {
-                        const actionsResponse = await fetch(`https://api.github.com/repos/${jobInfo.git}/actions/runs?branch=${projectDefaultBranch}&per_page=5&status=completed`, {
-                            method: 'GET',
-                            headers: {
-                                'Authorization': githubToken,
-                                'Accept': 'application/vnd.github+json',
-                            },
-                        });
-                        const actionsResponseData = await actionsResponse.json();
-                        if (!actionsResponseData.workflow_runs) {
-                            console.warn(`Failed to inspect previous CI of ${job.name}`)
-                            console.log(actionsResponseData)
-                            continue;
+                        try {
+                            // Fetch the default branch (looking at sysmlv2)
+                            const projectInfoResponse = await fetch(`https://api.github.com/repos/${jobInfo.git}`, {
+                                method: 'GET',
+                                headers: {
+                                    'Authorization': githubToken,
+                                    'Accept': 'application/vnd.github+json',
+                                },
+                            });
+                            const projectInfoResponseData = await projectInfoResponse.json();
+                            projectDefaultBranch = projectInfoResponseData.default_branch;
+
+                            // Check for latest action
+                            const actionsResponse = await fetch(`https://api.github.com/repos/${jobInfo.git}/actions/runs?branch=${projectDefaultBranch}&per_page=5&status=completed`, {
+                                method: 'GET',
+                                headers: {
+                                    'Authorization': githubToken,
+                                    'Accept': 'application/vnd.github+json',
+                                },
+                            });
+                            const actionsResponseData = await actionsResponse.json();
+                            if (!actionsResponseData.workflow_runs) {
+                                console.warn(`Failed to inspect previous CI of ${job.name}`)
+                                console.log(actionsResponseData)
+                                continue;
+                            }
+                            jobInfo.prev = actionsResponseData.workflow_runs[0].conclusion === 'failure' ? "fail" : "success"
+                        } catch(error) {
+                            console.warn("error while fetching last job from GitHub");
+                            console.warn(error);
+                            jobInfo.prev = "GitHub: Could not find last job";
                         }
-                        jobInfo.prev = actionsResponseData.workflow_runs[0].conclusion === 'failure' ? "fail" : "success"
                     } else {
                         const projectNameSpace = encodeURIComponent(jobInfo.git)
                         const projPipelinesResp = await fetchGitLab(`https://${host}/api/v4/projects/${projectNameSpace}/pipelines?ref=${projectDefaultBranch}`, token);
