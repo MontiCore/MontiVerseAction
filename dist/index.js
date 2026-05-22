@@ -40540,7 +40540,7 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
                     const jobInfo = {
                         status: job.status,
                         web_url: job.web_url,
-                        github: jobDef.extends.endsWith('hub'),
+                        github: "extends" in jobDef && jobDef.extends.endsWith('hub'),
                         prev: "unknown"
                     };
                     storedJobs[job.name] = jobInfo;
