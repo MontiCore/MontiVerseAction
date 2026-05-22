@@ -40736,7 +40736,9 @@ async function skipJobs(variables, host, projectId, token) {
     }
     if ("MONTICORE_BRANCH" in variables) { // the monticore/monticore_basic jobs require extra attentation
         jobsToRun.push("monticore_basic");
+        jobsToRun.push("monticore_future"); // also test the "future" (prepare-next-release)
     }
+
     // Next: Follow downstream & mark all downstream projects by adding their name to jobsToRun
     const stack = [...jobsToRun];
     while (stack.length > 0) {
