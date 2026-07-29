@@ -91,7 +91,7 @@ const pollPipeline = async (host, projectId, token, githubToken, pipelineId, web
             if (breakStatusList.includes(status)) {
                 console.log(`Status "${status}" detected, breaking loop!`);
 
-                const jobsResponse = await fetchGitLab(`https://${host}/api/v4/projects/${projectId}/pipelines/${pipelineId}/jobs?include_retried=true`, token)
+                const jobsResponse = await fetchGitLab(`https://${host}/api/v4/projects/${projectId}/pipelines/${pipelineId}/jobs?include_retried=true&per_page=100`, token)
                 if (!checkOkay(jobsResponse)) {
                     break;
                 }
