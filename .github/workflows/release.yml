@@ -1,0 +1,62 @@
+name: Publish built action
+# Builds the action and publishes the result to the `ci` branch,
+# which consumers reference via `MontiCore/MontiVerseAction@ci`.
+# The dist folders are not tracked on main.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: publish-ci-branch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build & Lint
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+      - name: Publish to ci branch
+        env:
+          BRANCH: ci
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898283+github-actions[bot]@users.noreply.github.com'
+
+          # Keep the history of the ci branch (so pinned SHAs stay valid)
+          if git fetch --depth=1 origin "$BRANCH"; then
+            git worktree add out FETCH_HEAD
+            git -C out checkout -B "$BRANCH"
+          else
+            git worktree add --orphan -b "$BRANCH" out
+          fi
+
+          # Replace the content with the freshly built action
+          find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r action.yml README.md LICENSE CHANGELOG.md dist distcleanup out/
+
+          cd out
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Built action unchanged, nothing to publish"
+            exit 0
+          fi
+          git commit -m "Build of ${GITHUB_SHA}" -m "Source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          git push origin "$BRANCH"

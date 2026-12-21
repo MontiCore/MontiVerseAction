@@ -16,6 +16,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Build
+        run: |
+          npm ci
+          npm run build
       - name: Test action step
         uses: ./
         id: test
@@ -25,17 +33,17 @@ jobs:
           trigger_token: ${{ secrets.DEPLOY_MONTIVERSE_TRIGGER_TOKEN  }}
           # not needed for public repos
           access_token: ${{ secrets.DEPLOY_MONTIVERSE_ACCESS_TOKEN  }}
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
           id: '91803'
           ref: 'main'
-          variables: '{}'
+          project: 'monticore'
       - name: Get the output status
         run: echo "The status was ${{ steps.test.outputs.status }}"
+      - name: Get the output report_url
+        run: echo "The report_url was ${{ steps.test.outputs.report_url }}"
       - name: Get the output web_url
         run: echo "The web_url was ${{ steps.test.outputs.web_url }}"
-      - name: Get the output pretty_output
-        run: echo "The pretty_output was ${{ steps.test.outputs.pretty_output }}"
       - name: Create commit comment
+        if: success() || failure()
         uses: peter-evans/commit-comment@v3
         with:
           body: ${{steps.test.outputs.pretty_output}}
