@@ -1,0 +1,90 @@
+name: 'MontiVerse GitLab Pipeline Trigger'
+description: 'Triggers and waits for a MontiVerse pipeline to complete and reports its result'
+author: 'Patrizio Bekerle & Alex Lüpges'
+branding:
+  icon: 'git-commit'
+  color: 'orange'
+inputs:
+  host:
+    description: 'The GitLab host to trigger the pipeline.'
+    required: false
+    default: 'gitlab.com'
+  id:
+    description: 'The ID or URL-encoded path of the MontiVerse project.'
+    required: true
+    default: ''
+  ref:
+    description: 'The branch or tag to run the pipeline on.'
+    required: true
+    default: ''
+  trigger_token:
+    description: 'Pipeline Trigger Token, see https://docs.gitlab.com/ee/ci/triggers/index.html#create-a-trigger-token'
+    required: true
+    default: ''
+  access_token:
+    description: 'Pipeline Access Token (to poll the pipeline and fetch the report), see https://docs.gitlab.com/ee/user/project/settings/project_access_tokens.html'
+    required: false
+    default: ''
+  project:
+    description: 'The PROJECT pipeline input: the project to test, as named in projects.json of the MontiVerse (e.g. monticore, cd4analysis).'
+    required: false
+    default: ''
+  branch:
+    description: 'The BRANCH pipeline input: branch/ref of the project, e.g. my/feature or pull/42/head. Empty: its default branch.'
+    required: false
+    default: ''
+  branches:
+    description: 'The BRANCHES pipeline input: JSON object with explicit branches of downstream projects, e.g. {"ocl": "my/fix"}.'
+    required: false
+    default: ''
+  use_default_branches:
+    description: 'The USE_DEFAULT_BRANCHES pipeline input: downstream projects without an explicit branch use their default branch.'
+    required: false
+    default: ''
+  inputs:
+    description: 'Further pipeline inputs as JSON object (overridden by project, branch, branches and use_default_branches).'
+    required: false
+    default: '{}'
+  report_job:
+    description: 'The job of the (child) pipeline providing the report artifact.'
+    required: false
+    default: 'montiverse_report'
+  report_file:
+    description: 'The path of the report within the artifacts of the report job.'
+    required: false
+    default: 'REPORT.md'
+  pr_number:
+    description: 'If set, the report is posted as a comment on this PR (replacing a previous MontiVerse comment).'
+    required: false
+    default: ''
+  find_pr:
+    description: 'If pr_number is not set, post the report on the open PR containing sha (if one exists).'
+    required: false
+    default: 'true'
+  github_token:
+    description: 'GitHub token used for commit statuses and PR comments (requires statuses: write, pull-requests: write and contents: read).'
+    required: false
+    default: ${{ github.token }}
+  repository:
+    description: 'Owner/Repo (for commit status and PR comment)'
+    required: false
+    default: ${{ github.repository }}
+  sha:
+    description: 'sha (for commit status)'
+    required: false
+    default: ''
+outputs:
+  id:
+    description: 'The ID of the pipeline.'
+  status:
+    description: 'The status of the pipeline.'
+  web_url:
+    description: 'The URL of the pipeline.'
+  report_url:
+    description: 'The URL of the report job.'
+  pretty_output:
+    description: 'A pretty markdown comment containing the report'
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+  post: 'distcleanup/index.js'
